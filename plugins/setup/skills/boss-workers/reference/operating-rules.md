@@ -24,22 +24,34 @@ Unclear work starts on the cheaper worker model, and moves up when a worker fail
 
 Workers send no other messages. Progress goes in their handoffs.
 
-**Messages don't cross accounts.** A session sees, and can message, only sessions logged in to the same account (the same config folder): ListAgents lists no others. A worker on another account than the boss (an exception, "Accounts and pacing") can't send step 2's message, so its question waits in its handoff, which the boss reads when the run ends. **Nor out of a sandbox.** A session started from inside the boss's shell sandbox lists no sessions at all, on any account, unless the sandbox lets it connect to the folder where sessions keep their sockets (a `cc-socks` folder under `/tmp`, e.g. `/tmp/cc-socks`, when this was written; listing the folder isn't enough). The person allows it by adding that folder to the sandbox's `network.allowUnixSockets` in the project's settings; it's their choice, since it lets workers message any session on their account. A running boss picks the change up without a restart. The setup's test worker lists the boss to prove it.
+**Messages don't cross accounts.** A session sees, and can message, only sessions logged in to the same account (the same config folder): ListAgents lists no others. A worker on another account than the boss (an exception, "Accounts and pacing") can't send step 2's message, so its question waits in its handoff, which the boss reads when the run ends. Nothing reaches it from the boss either: no answer, and no decision made after it started. A late decision for such a run goes in a dated file in its folder, and the next run's brief says to take that file first. **Nor out of a sandbox.** A session started from inside the boss's shell sandbox lists no sessions at all, on any account, unless the sandbox lets it connect to the folder where sessions keep their sockets (a `cc-socks` folder under `/tmp`, e.g. `/tmp/cc-socks`, when this was written; listing the folder isn't enough). The person allows it by adding that folder to the sandbox's `network.allowUnixSockets` in the project's settings; it's their choice, since it lets workers message any session on their account. A running boss picks the change up without a restart. The setup's test worker lists the boss to prove it.
 
 **A send that succeeds proves little.** ListAgents can show a stale or offline row with a similar name (a Remote Control session, say), and a send to it reports success as queued. A boss counts a message as delivered only to a session it has just seen listed as running on this machine.
 
 **Across accounts, a relay.** To message a session on another account, run a one-shot headless session on that account that sends it: `CLAUDE_CONFIG_DIR=<that account's folder> claude -p --model <cheapest> "Send the contents of <file> to <session name>, verbatim, with SendMessage"` (a one-shot on that account with ListAgents shows the name). A reply goes to the relay, which has ended, so the message says how to answer: by a relay the other way, or a file the sender can read. A boss may not be able to run a relay itself (its sandbox, or its permission checks, can refuse a one-shot on another account); it never works around that. The fallback is a file the other boss can read plus one line to the person, or the person runs the relay.
 
+**A worker that asks for a lifted restriction.** A worker may ask the boss to do something its own settings refuse (a command, a path, a network call), or to allow it. The boss doesn't do it on the worker's behalf, and doesn't look for another route to the same end: the refusal is a rule, not an obstacle. It finds a way to the goal inside the rules, or takes the request to the person, saying what was refused and why the worker wanted it.
+
 ## What reaches the person
 
 Only from the boss, and only what the profile's `## Escalate to the person` section lists (e.g. spending money, anything public, anything sent for outside review, physical steps, the person's identity or legal agreements). Everything else is decided and recorded, for the person to read when they like.
+
+**A relayed approval is narrow.** When the boss passes the person's go to a worker, the go covers one named step and exactly the figures the person was shown (e.g. "apply the saved plan: 4 to add, 1 to change, 0 to destroy"). The brief or message says both, and the worker stops on any difference, however small. The person answering a side question is not a go. When a short "yes" could answer two open questions, the boss says how it read it ("I took that as a yes to the apply, not to the rename"), so the person can correct it before anything runs.
+
+## A long procedure for the person
+
+Some work ends in a long manual procedure the person must sit through: a first deployment, a migration, an account change.
+
+- **Quote the time honestly.** Before saying how long it takes, the boss sorts every step into three kinds: only the person can do it (a sign-in, a console click, a key); the boss or a worker runs it and the person approves; waiting, with nobody needed (a certificate, a propagation, a build). It quotes the person's attention time and the elapsed time separately, names the forced gaps, and groups the steps into sittings the person can book ("two sittings: 40 minutes of your attention in about 90 elapsed, then 15 minutes the next day after a wait of some hours").
+- **A first-timer reads it before the day.** Before the person starts, a fresh reader (a worker that wrote none of it) walks the whole procedure and checks: every command and script it names exists and takes those arguments; every change states the counts or result to expect; the order holds, so no later step undoes what an earlier check proved; every step that can't be undone is marked; and every step says where it runs (which machine, folder, account, region). Its findings are fixed before the first sitting, not during it.
 
 ## Accounts and pacing
 
 The accounts are named once per machine, in the machine file (`accounts.md`): a name the person chose, the address and the config folder. The profile's `accounts` lists this project's by name.
 
 - **Name an account by its name and its address**, always together, in the state, in messages and to the person. Never by a number, "first" or "second", or "main".
-- **One account per project at a time.** The boss and all its workers run on the account the boss was started on. The worker launcher uses the boss's account by default. `--account` on a worker is a deliberate exception, for a run that never needs a word with the boss (messages don't cross accounts, "Questions"); the launcher prints a warning, and the brief says the boss can't be reached.
+- **One account per project at a time.** The boss and all its workers run on the account the boss was started on. The worker launcher uses the boss's account by default. `--account` on a worker is a deliberate exception, for a run that never needs a word with the boss (messages don't cross accounts, "Questions"); the launcher prints a warning, and the brief says the boss can't be reached. Such a run works alone from a complete brief and reports in a file. A run likely to need a question answered, or a later decision relayed, stays on the boss's account.
+- **A usage window is shared.** The boss, its workers and their sub-agents all draw on one account's rolling window. Several heavy workers beside the boss, or a few long sub-agent discussions, can use the window up in a fraction of its length, and then every one of them stops mid-work with its tree uncommitted. The boss keeps the number of heavy workers on its own account small, and counts its own long discussions as load. Where a second account exists and the person has allowed it, independent runs go there (the exception above).
 - **The person decides the switch.** The boss reads its account's limits and reset times with `claude -p "/usage"` at its start and before starting each worker, and records them in its state. When the week runs low (it won't last until the reset at the current pace, or less than the profile's `reserve` is left), it tells the person once, with the reset time and the other account's room, and keeps going until they decide. It never moves itself or its workers to the other account. The switch follows `accounts.md`, "Switching the project to the other account".
 - **The sign-in is the person's.** The launchers refuse to start when an account's folder is signed in to another address. The boss never signs in or out, and never uses `/login` to change a folder's account: it tells the person what the launcher said. A sign-in belongs to the config folder, not to a session: a `/login` typed inside one session changes the account of every session that uses that folder, so the check can change under a running boss. A boss that is refused runs the check once more before it sends the person to sign in.
 - **Shares.** When several projects use the same account, this project keeps to the profile's `share` of the week, counting from its reset.
@@ -50,8 +62,23 @@ The accounts are named once per machine, in the machine file (`accounts.md`): a 
 
 ## Reading a run's result
 
+- **The boss is told when a worker ends.** It starts every worker so that the end is reported to it: the launcher as a background command of its own session, which reports when the command exits (the launcher waits for the worker), or a small watcher on the worker's lock file. A worker started detached (`nohup`, `disown`, a bare `&` in a shell that then ends) can die silently, and the boss goes on believing it runs.
+- **After any pause, the boss checks what is alive.** A usage limit can stop every worker at the same moment, with no message from any of them. Before it reports status after a pause (a limit, a compaction, a restart, a long wait), the boss checks each run in its state: is the pid in the folder's lock file alive, is the log still growing, what was the last commit. It reports what it saw, not what its state says.
 - **A run is judged by its commits and its handoff, not its exit code.** A worker that could do nothing (no shell, a refused tool) still ends with exit 0 and a polite summary. After every run the boss reads the closing summary, the commits the run added (`git -C <folder> log`), and the handoff, before it counts the work as done.
 - **The boss never changes directory into a worker's folder.** A `cd` can stay in force for the rest of the session. It uses `git -C <folder>` and absolute paths, so its own commands keep running at the root.
+
+## Continuing a run that was cut off
+
+A run can end mid-work: a limit, a crash, a closed terminal. The brief for the run that continues it says:
+
+1. **Read the old brief whole**, then find where the run stopped: the working tree's diff, the log since the brief's start, the handoff, and any half-written report.
+2. **Uncommitted work is unreviewed.** Keep what is sound, finish or revert the rest, and get the checks green before the first commit.
+3. **Trust nothing a half-written report claims** until it's seen in the code or the logs. A result table filled in ahead of the work, or a "passed" beside a check with no log, is a placeholder, not a fact.
+4. **Check what the dead run may still hold:** its lock file, a device or deploy slot, a temporary folder, a server on a port, a half-applied change. Release only what the old run's own records show was its.
+
+## A second opinion from another model
+
+When the boss asks another model for a second opinion, the answer is an opinion, not a source. Any claim it makes about a third party's documentation, rules or API behaviour is checked at that source before anything is built on it; expect some confident claims to be wrong. The record of the decision says which model answered and which claims were checked.
 
 ## Skills a worker can't call
 
@@ -85,7 +112,11 @@ Where the boss's shell is sandboxed, a worker started from it is confined by tha
 
 ## The boss's state
 
-The profile's `state_file`: the account the boss runs on (name and address), what's running (folder, run, account, model, started), what's queued, what waits on the person, each account's usage at the last check, the questions open between boss and workers, and the version of these rules it last read. The boss reads it at every start and after every compaction, and updates it whenever a worker starts or ends, so a restart costs nothing. Every dated entry takes its time from the clock, in the command that writes it (`date`), never from the boss's sense of the time: a long session's guess drifts, and a wrong time in the record misleads the next reader.
+The profile's `state_file`: the account the boss runs on (name and address), what's running (folder, run, account, model, started), what's queued, what waits on the person, each account's usage at the last check, the questions open between boss and workers, and the version of these rules it last read. The boss reads it at every start and after every compaction, and updates it whenever a worker starts or ends, so a restart costs nothing.
+
+**Times come from the clock.** Every time the boss writes (in its state, a brief, a log line, a message to the person) is read from the clock first, in the command that writes it where there is one (`date`), never estimated: a long session's sense of "about now" drifts, and a wrong time in the record misleads the next reader.
+
+**A state file under a size cap stays under it.** Where whatever loads the state cuts it off at a size (a hook that puts it in the boss's context, a tool's reading limit), the boss measures the file after every rewrite, with the same tool and unit that does the cutting (bytes, characters or lines), and moves older detail to a second file that is searched, not read whole. A file cut off silently loses its end, which is usually the newest items.
 
 ## Workers' standing rules
 

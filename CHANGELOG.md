@@ -2,6 +2,25 @@
 
 All notable changes to this repository are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are per plugin, as set in each `plugin.json`, and follow [Semantic Versioning](https://semver.org/).
 
+## setup 0.7.4 - 2026-11-30
+
+Lessons from running a boss and several workers for days: knowing when a worker ends, a shared usage window, runs that can't be messaged, continuing a run that was cut off, and what the boss owes the person before a long procedure.
+
+### Added
+
+- `boss-workers`, operating rules ("Reading a run's result"): the boss starts every worker so its end is reported (the launcher as a background command, or a watcher on the lock file), never detached; after any pause it checks which runs are alive before it reports status, since a usage limit can stop all of them at once without a message.
+- `boss-workers`, operating rules ("Accounts and pacing"): a usage window is shared by the boss, its workers and their sub-agents, so the boss keeps the number of heavy workers on its own account small. A run on another account works alone from a complete brief and reports in a file; a run likely to need an answer stays on the boss's account.
+- `boss-workers`, operating rules ("Questions"): a late decision for a run that can't be messaged goes in a dated file in its folder, for the next run to take first. A worker that asks for a lifted restriction: the boss doesn't do the refused thing for it or look for another route; it finds a way inside the rules or takes it to the person.
+- `boss-workers`, operating rules ("What reaches the person"): a relayed approval covers one named step and exactly the figures the person was shown; an answer to a side question is not a go; the boss says how it read a short "yes" that could answer two questions.
+- `boss-workers`, operating rules, new section "A long procedure for the person": quote attention time and elapsed time separately, with the forced gaps, in sittings the person can book; a fresh reader walks the procedure before the day (commands exist, expected counts stated, order holds, steps that can't be undone are marked, each step says where it runs).
+- `boss-workers`, operating rules, new section "Continuing a run that was cut off": what the continuation brief says (read the old brief whole, find where it stopped, treat uncommitted work as unreviewed, trust nothing a half-written report claims, check what the dead run still holds).
+- `boss-workers`, operating rules, new section "A second opinion from another model": its claims about a third party's documentation, rules or API are checked at the source, and the record says which model answered.
+- `boss-workers`, operating rules ("The boss's state"): a state file that is cut off at a size when loaded is measured after every rewrite, with the tool that does the cutting.
+
+### Changed
+
+- `boss-workers`, operating rules ("The boss's state"): times from the clock now covers every time the boss writes (briefs, log lines, messages to the person), not only the state's dated entries.
+
 ## setup 0.7.3 - 2026-11-22
 
 ### Fixed
