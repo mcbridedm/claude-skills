@@ -44,6 +44,8 @@ The root or environment named in `$ARGUMENTS`, else the profile's default, else 
 
 Run the tool's own checks without credentials or state: format, validate, an init without the backend (OpenTofu/Terraform: `fmt -check`, `init -backend=false`, `validate`; CDK: `synth`; Pulumi: `preview` only if it can run offline). Note version pins of the tool and providers, the state backend and whether it must exist before the first apply (a state bucket, a lock table), and any provider that needs credentials just to plan. Record failures as blockers at the top of the guide.
 
+**Limits a plan doesn't show.** A plan checks the configuration, not the provider's size and quota limits: a cap on the total size of a role's inline policies, on one policy document, on the rules in one group, on a function's environment. The first real apply is where they'd be found, halfway through. Look for an offline test in the project that renders such artefacts (policies and anything else built from lists or templates) and measures each against the provider's documented limit, reporting the headroom. Where the root builds them and no such test exists, say so under the guide's blockers, and name the artefacts to measure. Take every limit from the provider's current documentation, with the link, and tell the reader to confirm it there: never quote a figure from memory as fact.
+
 ## Step 3: Inventory
 
 List what the root creates, grouped by service, each with its **region** (or **global**) and whether it costs money while idle. Name the account or subscription it lands in. Flag anything created outside the profile's main region (backup copies, global edge services' certificates in a fixed region, KMS keys).

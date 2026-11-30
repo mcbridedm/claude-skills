@@ -2,6 +2,12 @@
 
 All notable changes to this repository are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are per plugin, as set in each `plugin.json`, and follow [Semantic Versioning](https://semver.org/).
 
+## infrastructure 0.5.0 - 2026-11-30
+
+### Added
+
+- `cloud-first-apply`, step 2 (read-only checks): limits a plan doesn't show. A plan doesn't check the provider's size and quota limits (e.g. a cap on the total size of a role's inline policies), so the skill looks for an offline test that measures rendered policies and similar artefacts against the documented limits and reports the headroom. Where the root builds such artefacts and has no test, the guide lists it as a blocker. Limits are taken from the provider's current documentation, with the link, never quoted from memory.
+
 ## setup 0.7.4 - 2026-11-30
 
 Lessons from running a boss and several workers for days: knowing when a worker ends, a shared usage window, runs that can't be messaged, continuing a run that was cut off, and what the boss owes the person before a long procedure.
