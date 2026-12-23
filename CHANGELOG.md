@@ -2,6 +2,32 @@
 
 All notable changes to this repository are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are per plugin, as set in each `plugin.json`, and follow [Semantic Versioning](https://semver.org/).
 
+## setup 0.8.0 - 2026-12-22
+
+A mailbox of files between the boss and its workers. It works on any account, where session messaging reaches only sessions on the same one.
+
+**It is not a wall.** Every session runs as the same user, so nothing shows who wrote a file. A mailbox message grants nothing, is never the person's approval, and the person's go never travels that way.
+
+### Added
+
+- `boss-workers`, new template `mailbox` (one Python file, standard library only; the profile's new `mailbox` setting, default `tools/mailbox`). A message is a file in the run's own folder: `<run>-inbox/` for the boss's messages, `<run>-outbox/` for the worker's. States move forward only (waiting, claimed, given, read; refused; earlier, for what an earlier run of the same name left) and nothing is deleted. One message is 6,000 characters at most. The boss's commands are `send`, `stop`, `watch`, `read`, `list` and `selftest`; all but `list` are refused inside a worker's run.
+- `boss-workers`, the mailbox's hook, in every worker's settings: after each step it hands the worker what waits; it holds a shell or sub-agent step that would start while a message waits, for 10 seconds at most; and it gives what is left when the worker tries to end. What it relies on was measured on Claude Code 2.1.354. An error in the hook prints nothing and never blocks the worker's step.
+- `boss-workers`, `mailbox selftest <folder>`: a throwaway worker receives a message and answers with its code word, so a Claude Code update that changes hook behaviour is caught. Setup's test step runs it on each account; the boss runs it after an update.
+- `boss-workers`, `reference/template/mailbox.test.py`: the tool's tests (no session started). Setup and `check` run them against the project's copy.
+- `boss-workers`, operating rules, new section "The mailbox": what a message can and can't do, the boss's watch (started again after each read), `send`, `list` and its states, winding a worker down with `stop`, and what the mailbox doesn't do.
+- `boss-workers`, profile format: `mailbox`; placeholders `@MAILBOX@` and `@WORKER@`; "What the launchers do with the mailbox".
+
+### Changed
+
+- `boss-workers`, worker launcher template: opens the run's mailbox before the start and closes it after the end, appends the mailbox's rules to the worker's prompt, puts the hook in the worker's settings, exports `BOSS_WORKERS_RUN`, and appends to the run's log instead of truncating it. **A run's name is now letters, digits, dot, dash and underscore only** (it is part of the mailbox's folder names); the launcher refuses others. Where the tool is missing, or the worker's folder can hold no mailbox (outside the project, or a link for its run folder), it warns and starts the worker without one.
+- `boss-workers`, boss launcher template: the opening prompt names the mailbox, tells the boss to start the watch, and names what waits from before the start.
+- `boss-workers`, operating rules ("Questions", "Accounts and pacing", "What reaches the person", "Many workers on one machine"): a worker's one question goes to its outbox, on any account, and by session message only where its run has no mailbox; a worker also sends the messages its brief or a rule names; the boss answers by mailbox. "Messages don't cross accounts" is now the limit of the fallback only, so a run on another account can ask and be told. A go reaches a worker in its brief or by a session message on the boss's own account, never by mailbox. A rule change goes to every live worker by mailbox. The dated file for a run that can't be messaged is gone: what a run never saw goes in the next run's brief.
+- `boss-workers`, `SKILL.md`: setup copies the mailbox, runs its tests and the self-test; `check` reports a setup without one.
+
+### Upgrading a project
+
+Copy the three templates again (or add the mailbox's pieces to your own worker launcher: `SKILL.md`, Step 2.3), add `mailbox` to the profile if the path isn't `tools/mailbox`, and run the tests and the self-test. Runs started before the change have no mailbox; `send` says so.
+
 ## setup 0.7.5 - 2026-12-22
 
 Four lessons from running many workers on one machine.

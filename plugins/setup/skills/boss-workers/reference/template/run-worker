@@ -8,6 +8,10 @@
 # <folder> is relative to @WORKER_ROOT@, and is never the project root itself (the boss works there). Without --model, the
 # account's default model. Without --account, the boss's account (BOSS_WORKERS_ACCOUNT, set by the boss launcher);
 # --account is for a deliberate exception, and says so. Run it in the background; it prints the log's tail when the worker ends.
+#
+# Each run gets a mailbox (@MAILBOX@): the boss's messages reach the worker between its steps through a hook in the
+# worker's settings, on any account, and the worker writes to the boss in its outbox. A run's name is letters, digits,
+# dot, dash and underscore. The mailbox is not a wall: a message grants nothing and is never the person's approval.
 set -u
 # A worker outlives the terminal it was started from. Without this, closing the boss's terminal window
 # (or tmux pane) sends SIGHUP to everything started from it and the worker dies mid-run (tested
@@ -135,7 +139,7 @@ address="${addrs[$i]}"; config="${dirs[$i]}"
 if [ -n "$config" ] && [ ! -d "$config" ]; then echo "account $account isn't set up: $config is missing"; exit 2; fi
 if [ -n "$boss_account" ] && [ "$account" != "$boss_account" ]; then
   j="$(index_of "$boss_account")"
-  echo "!! exception: this worker spends the week of $account${address:+, $address}, not the boss's account $boss_account${j:+${addrs[$j]:+, ${addrs[$j]}}}, and can't message the boss." >&2
+  echo "!! exception: this worker spends the week of $account${address:+, $address}, not the boss's account $boss_account${j:+${addrs[$j]:+, ${addrs[$j]}}}, and session messages don't reach it: use the mailbox." >&2
 fi
 check_signin "$i"
 
@@ -186,19 +190,50 @@ if [ -n "$gitdir" ]; then
   fi
 fi
 
+# The mailbox (the operating rules, "The mailbox"): the boss's messages in, the worker's out, on any account. The
+# folders are made here; what an earlier run of this name left is put aside, so an old STOP never reaches this run.
+mailbox="$root/@MAILBOX@"
+inbox="$dir/.claude-runs/$name-inbox"
+mail_rules=""; mail_hooks=""
+if [ -x "$mailbox" ]; then
+  mail="$("$mailbox" open "$dir" "$name" 2>&1)"; mrc=$?
+  # 6: this folder can have no mailbox (it is outside the project, or its run folder is a link). The worker
+  # starts without one, as it did before mailboxes. Anything else (a run name it can't use) stops the start.
+  if [ $mrc -eq 6 ]; then
+    echo "!! $name starts without a mailbox: $mail. The boss can reach it only by session message, on its own account." >&2
+    mailbox=""
+  elif [ $mrc -ne 0 ]; then echo "not starting $name: $mail"; exit 2
+  elif [ -n "$mail" ]; then echo "$mail" >&2; fi
+fi
+if [ -n "$mailbox" ] && [ -x "$mailbox" ]; then
+  "$mailbox" watching || echo "!! no mailbox watcher runs, so a worker's message wakes nobody: start $mailbox watch in the background" >&2
+  if ! mail_rules="$("$mailbox" rules "$dir" "$name")" || ! mail_hooks="$("$mailbox" settings)" || [ -z "$mail_rules" ] || [ -z "$mail_hooks" ]; then
+    echo "not starting $name: $mailbox gave no rules or no hook settings"; exit 2
+  fi
+elif [ -n "$mailbox" ]; then
+  mailbox=""
+  echo "!! no mailbox tool at $root/@MAILBOX@: $name starts without one. The boss can reach it only by session message, on its own account." >&2
+fi
+
 # The project's own rules: the profile's "## Worker rules" section, up to the next heading.
 project_rules="$(awk '/^## Worker rules/{on=1; next} /^## /{on=0} on' "$profile" 2>/dev/null)"
 
-rules="RULES FOR THIS RUN: you are a headless worker for the boss session (see @RULES_DOC@). Your session ends the moment you end a turn, so never end a turn while any agent, background command or review you started is still running; wait for each one, and run sub-agents in the foreground. Never ask the person anything: where a skill says ask the user, decide from the project's own rules and decision records, record the decision there, and carry on. A question you cannot settle goes to the boss: write it in your handoff under \"Questions for the boss\" and save it where the boss reads it (commit it, unless the project's rules below say the handoff stays uncommitted); the boss reads your handoff when you end. If ListAgents shows the boss (the session at $root), also send it one message with SendMessage naming the folder ($folder), this run ($name) and the question; if it is not listed or the send fails, do not retry or wait. Either way set that part aside and carry on with the rest of the brief; an answer may arrive as a message while you work. Stop early only when everything left depends on the answer. Send no other messages. If your shell commands all fail, or a tool you need is refused, say so plainly in your handoff and your closing summary: do not report work you could not do. A skill the Skill tool refuses is read from its SKILL.md and followed by hand when the brief says so. Commit in small green steps, before any test run or build that may take more than 10 minutes, and at least every 30 minutes: a usage limit can stop you without warning. Hold a lock or a slot on anything other runs wait for (a test device, a deploy slot) only while the step that uses it runs: if that step cannot start, give it back and queue again, and release it between steps. Never print credentials. Never turn on usage credits or any paid extra. Before stopping, update your handoff (and commit it, unless the project's rules below say it stays uncommitted), then end with a short plain summary.
+rules="RULES FOR THIS RUN: you are a headless worker for the boss session (see @RULES_DOC@). Your session ends the moment you end a turn, so never end a turn while any agent, background command or review you started is still running; wait for each one, and run sub-agents in the foreground. Never ask the person anything: where a skill says ask the user, decide from the project's own rules and decision records, record the decision there, and carry on. A question you cannot settle goes to the boss: write it in your handoff under \"Questions for the boss\" and save it where the boss reads it (commit it, unless the project's rules below say the handoff stays uncommitted); the boss reads your handoff when you end. Also send it to the boss once, naming the folder ($folder), this run ($name) and the question: as one file in your mailbox outbox, where THE MAILBOX rules follow below; only where they do not, with SendMessage if ListAgents shows the boss (the session at $root), and if it is not listed or the send fails, do not retry or wait. Either way set that part aside and carry on with the rest of the brief; an answer may arrive as a message while you work. Stop early only when everything left depends on the answer. Send nothing else, except a message your brief names. If your shell commands all fail, or a tool you need is refused, say so plainly in your handoff and your closing summary: do not report work you could not do. A skill the Skill tool refuses is read from its SKILL.md and followed by hand when the brief says so. Commit in small green steps, before any test run or build that may take more than 10 minutes, and at least every 30 minutes: a usage limit can stop you without warning. Hold a lock or a slot on anything other runs wait for (a test device, a deploy slot) only while the step that uses it runs: if that step cannot start, give it back and queue again, and release it between steps. Never print credentials. Never turn on usage credits or any paid extra. Before stopping, update your handoff (and commit it, unless the project's rules below say it stays uncommitted), then end with a short plain summary.${mail_rules:+
+$mail_rules}
 $project_rules"
 
 # Started from inside a sandboxed shell (macOS), a worker can't start a sandbox of its own: every
 # shell command of its would fail. Only then, it runs with its own sandbox off, held by the outer one.
-settings='{"crossSessionInbound":"accept"}'
+# The mailbox's hook has no switch: PostToolBatch gives the boss's messages after a step, PreToolUse only holds a
+# Bash or Agent step while one waits, Stop gives what came as the turn ended. Session messages stay accepted: they
+# are the fallback on the boss's own account.
+settings='"crossSessionInbound":"accept"'
 if [ -n "$inside" ]; then
-  settings='{"crossSessionInbound":"accept","sandbox":{"enabled":false}}'
+  settings="$settings"',"sandbox":{"enabled":false}'
   echo "== $name: started inside a sandbox; the worker's own sandbox is off, the outer one confines it"
 fi
+[ -z "$mail_hooks" ] || settings="$settings"',"hooks":'"$mail_hooks"
+settings="{$settings}"
 args=(--permission-mode bypassPermissions --settings "$settings")
 [ -n "$model" ] && args+=(--model "$model")
 # Unset matters: a boss on a non-default account would otherwise hand its own folder to a worker
@@ -206,15 +241,27 @@ args=(--permission-mode bypassPermissions --settings "$settings")
 if [ -n "$config" ]; then export CLAUDE_CONFIG_DIR="$config"; else unset CLAUDE_CONFIG_DIR; fi
 
 log="$dir/.claude-runs/$name-$(date +%Y%m%d-%H%M).log"
+# What marks a worker's run (the mailbox refuses the boss's commands there), and what the mailbox's hook reads:
+# this run's inbox and its log. The log is appended to, since the hook writes a line there for each message.
+export BOSS_WORKERS_RUN="$name"
+if [ -n "$mailbox" ]; then export MAILBOX_INBOX="$inbox" MAILBOX_LOG="$log"; else unset MAILBOX_INBOX MAILBOX_LOG; fi
 cd "$dir" || exit 1
 claude -p "$brief
 
-$rules" "${args[@]}" > "$log" 2>&1 &
+$rules" "${args[@]}" >> "$log" 2>&1 &
 pid=$!
 echo $pid > "$lock"
+if [ -n "$mailbox" ] && ! mail="$("$mailbox" live "$dir" "$name" $pid 2>&1)"; then
+  echo "!! $name: the mailbox couldn't record the worker as running ($mail), so send and stop will refuse this run" >&2
+fi
 wait $pid
 rc=$?
 rm -f "$lock"
+# What the worker never saw, and what it wrote that the boss hasn't read.
+if [ -n "$mailbox" ]; then
+  mail="$("$mailbox" close "$dir" "$name" 2>&1)"
+  [ -z "$mail" ] || echo "$mail" >> "$log"   # printed with the log's tail, below
+fi
 echo "== $name (account $account${address:+, $address}${model:+, $model}) exit $rc log $log"
 tail -c 4000 "$log"
 exit $rc

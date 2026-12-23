@@ -12,6 +12,7 @@ Location: `.claude/boss-workers.md` in the project. Markdown with YAML front mat
 | `accounts` | A list of `{ name, role }`: this project's accounts, by the names in the machine file (below). The address and the config folder come from the machine file, never from the repository. No account is the boss's: the boss launcher asks which one, and every worker follows it. The old form `{ name, config_dir, role }` still works (see "Moving from the old form"). | every account in the machine file |
 | `boss` | The boss launcher's path, at any depth (e.g. `tools/boss/boss` in a folder-per-tool layout). | `tools/boss` |
 | `worker` | The worker launcher's path. | `tools/run-worker` |
+| `mailbox` | The mailbox tool's path: the boss's and workers' messages, and the hook in every worker's settings (the operating rules, "The mailbox"). | `tools/mailbox` |
 | `worker_root` | Where worker folders are, relative to the root. Workers never run in the root itself; with `.`, each worker folder is a sub-folder or a worktree inside it. | `.` |
 | `sandboxed` | `true` where the boss's shell runs inside Claude Code's sandbox. The worker launcher then refuses to start a worker when it finds itself outside a sandbox, unless the person passes `--outside-sandbox`. | `false` |
 | `workers_in` | What workers change: `own` (the boss's own repository) or `nested` (other repositories under its folder that the root ignores). With `sandboxed`, it names the arrangement in the operating rules, "Under a sandbox". | `own` |
@@ -55,12 +56,24 @@ A line with other than three fields, or a name listed twice, stops both launcher
 | `@WORKER_ROOT@` | `worker_root` |
 | `@RULES_DOC@` | `rules_doc` |
 | `@STATE_FILE@` | `state_file` |
+| `@MAILBOX@` | `mailbox`, relative to the root (in `boss` and `run-worker`) |
+| `@WORKER@` | `worker`, relative to the root (in `mailbox`, for its self-test) |
+
+`@WORKER_ROOT@` is also in `mailbox`: the boss names a run by its folder relative to it, as it does for the worker launcher.
 
 ## What the launchers do with accounts
 
 - `boss --account <name>` starts on that account. `boss` alone asks, where the project has several accounts, with one line per account, `  <name>, <address>`, and reads a name. Without a terminal it prints the same list and stops; it never guesses. With one account it starts on it.
 - Before anything starts, both launchers run the sign-in check (`accounts.md`). `--no-sign-in-check` skips it and prints a warning; it's for a broken check, not for daily use. `boss --check-accounts` checks every account and starts nothing.
-- The boss launcher exports `BOSS_WORKERS_ACCOUNT=<name>`, and `CLAUDE_CONFIG_DIR=<folder>` (unset for `default`). The worker launcher runs on `BOSS_WORKERS_ACCOUNT` by default. `run-worker --account <name>` is a deliberate exception: it prints one warning line that the worker spends that account's week and can't message the boss. Without either, it stops with the list.
+- The boss launcher exports `BOSS_WORKERS_ACCOUNT=<name>`, and `CLAUDE_CONFIG_DIR=<folder>` (unset for `default`). The worker launcher runs on `BOSS_WORKERS_ACCOUNT` by default. `run-worker --account <name>` is a deliberate exception: it prints one warning line that the worker spends that account's week and that session messages don't reach it (the mailbox does). Without either, it stops with the list.
+
+## What the launchers do with the mailbox
+
+- `run-worker` refuses a run name with anything but letters, digits, dot, dash and underscore: the name is part of the mailbox's folder names.
+- Before the worker starts it runs `mailbox open <folder> <run>`: the folders `<folder>/.claude-runs/<run>-inbox/` and `<run>-outbox/` (mode 700; `.claude-runs/` is ignored by git), with whatever an earlier run of that name left moved to `earlier/`. The worker's folder is recorded in `.claude-runs/mailbox-folders` at the root, which is how `list`, `read` and `watch` find every run.
+- It appends `mailbox rules` to the worker's prompt, puts `mailbox settings` (the hook on `PreToolUse` for shell and sub-agent steps, `PostToolBatch` and `Stop`, 10 seconds each) in the worker's `--settings`, and exports `BOSS_WORKERS_RUN` (the run's name; the mailbox refuses the boss's commands where it is set), `MAILBOX_INBOX` and `MAILBOX_LOG`.
+- After the start, `mailbox live` records the worker's process id and start time; after the end, `mailbox close` prints what the worker never saw and what it wrote that nobody read.
+- Where the tool is missing, or the worker's folder can hold no mailbox (it resolves to a place outside the project, or its `.claude-runs` or a box in it is a link), `run-worker` says so and starts the worker without a mailbox. `boss` names the mailbox in its opening prompt, with what waits from before the start.
 
 ## Moving from the old form
 
@@ -78,6 +91,7 @@ Profiles and launchers from setup 0.6 and earlier name each account with its fol
 profile_version: 1
 boss_model: fable
 boss_fallback: opus
+mailbox: tools/mailbox
 accounts:
   - { name: primary, role: "the week the project uses first" }
   - { name: secondary, role: "when primary's week is used up" }
