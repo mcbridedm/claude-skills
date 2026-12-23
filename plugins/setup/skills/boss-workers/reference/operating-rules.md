@@ -67,6 +67,15 @@ The accounts are named once per machine, in the machine file (`accounts.md`): a 
 - **A run is judged by its commits and its handoff, not its exit code.** A worker that could do nothing (no shell, a refused tool) still ends with exit 0 and a polite summary. After every run the boss reads the closing summary, the commits the run added (`git -C <folder> log`), and the handoff, before it counts the work as done.
 - **The boss never changes directory into a worker's folder.** A `cd` can stay in force for the rest of the session. It uses `git -C <folder>` and absolute paths, so its own commands keep running at the root.
 
+## Many workers on one machine
+
+Where several runs share one machine, a project usually keeps device slots (test devices, simulators, emulators), a cap on building runs, or both. The numbers and the tools are the project's own, in its rules doc. These four rules hold whatever they are.
+
+- **Gate tests by kind, not by one load number.** Once a run holds its device slot, ordinary unit, UI and device tests start at any load. A failure is run again before it counts, and a test that fails twice gets one more try alone at the end. Only tests that lean on real timing (camera, recording, frame time, memory readings, golden pictures) wait for a quiet machine; if none comes, the worker's note says "not repeated" with the load it saw. Why: with many runs live the load never falls, so a single threshold leaves finished code untested for hours.
+- **Never hold a device slot idle.** A run holds a slot only while a device step runs. A run that can't start its device step gives the slot back and queues again. Where queues are per platform and waiting in one drops its place in the other, it waits in one at a time. It names a device by its ID, never its display name, which two devices can share. Why: one idle holder blocks every run behind it.
+- **The building cap counts load, not builds.** Anything that loads the machine as a build does counts against the cap: mutation checks, large test suites, emulators and simulators. The boss raises the slots or the cap only as a watched trial: it writes down the condition for going back first (e.g. a load figure, a build time, a failure that load explains), and goes back when it is met. Why: runs not counted as "building" can push a machine far past what it handles.
+- **A rule change reaches every running worker.** When the boss changes a rule while runs are live, it sends the change to every live worker, on every account, and puts it in every brief written after. A worker the boss's messages can't reach ("Questions": another account, a sandbox) gets it by a relay; where no relay is possible, the boss counts that run as working to the old rule until it ends, and says so in its state. Why: a rule sent to one account's runs leaves the others working to the old one.
+
 ## Continuing a run that was cut off
 
 A run can end mid-work: a limit, a crash, a closed terminal. The brief for the run that continues it says:
@@ -120,7 +129,7 @@ The profile's `state_file`: the account the boss runs on (name and address), wha
 
 ## Workers' standing rules
 
-Every worker's prompt ends with the launcher's rules: never end a turn while something it started still runs (a headless session ends with its turn); commit in small green steps, before any test run or build that may take more than 10 minutes, and at least every 30 minutes (a limit can stop it without warning, and a long run with everything uncommitted loses the most); hold a lock on something other runs wait for (a test device, a deploy slot) only for the stretch that uses it, and release it in between, never through work that doesn't need it; update its handoff before stopping; the questions rule above; and the project's own worker rules from the profile.
+Every worker's prompt ends with the launcher's rules: never end a turn while something it started still runs (a headless session ends with its turn); commit in small green steps, before any test run or build that may take more than 10 minutes, and at least every 30 minutes (a limit can stop it without warning, and a long run with everything uncommitted loses the most); hold a lock or a slot on something other runs wait for (a test device, a deploy slot) only while the step that uses it runs, give it back and queue again when that step can't start, and never keep it through work that doesn't need it ("Many workers on one machine"); update its handoff before stopping; the questions rule above; and the project's own worker rules from the profile.
 
 ## Keeping the rules the same across projects
 

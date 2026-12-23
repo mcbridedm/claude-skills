@@ -2,6 +2,22 @@
 
 All notable changes to this repository are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are per plugin, as set in each `plugin.json`, and follow [Semantic Versioning](https://semver.org/).
 
+## setup 0.7.5 - 2026-12-22
+
+Four lessons from running many workers on one machine.
+
+### Added
+
+- `boss-workers`, operating rules, new section "Many workers on one machine":
+  - Gate tests by kind, not by one load number. A run that holds its device slot starts ordinary unit, UI and device tests at any load; a failure is run again before it counts, and a test that fails twice gets one more try alone at the end. Only tests that lean on real timing wait for a quiet machine, and the worker's note says "not repeated" with the load it saw when none comes. A single threshold left finished code untested for hours.
+  - Never hold a device slot idle: a run that can't start its device step gives the slot back and queues again, waits in one platform's queue at a time where waiting in one drops its place in the other, and names a device by its ID.
+  - The building cap counts load, not builds: mutation checks, large test suites, emulators and simulators count. Slots and the cap go up only as a watched trial, with the condition for going back written down first.
+  - A rule change reaches every running worker, on every account, and every brief written after.
+
+### Changed
+
+- `boss-workers`, operating rules ("Workers' standing rules") and the worker launcher template's standing rules: a lock or a slot is held only while the step that uses it runs, and given back when that step can't start. Projects with their own launcher copy the changed sentence.
+
 ## infrastructure 0.5.0 - 2026-11-30
 
 ### Added
